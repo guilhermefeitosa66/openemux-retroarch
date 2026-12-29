@@ -1,0 +1,103 @@
+# OpenEmux patches -- builds the Linux x86_64 RetroArch binary OpenEmux ships,
+# checks it against upstream's own 1.22.2 build, and attaches it to the
+# release of the tag it was built from. This workflow and the tag's tree are
+# the corresponding source of that binary (GPLv3 section 6).
+name: OpenEmux Linux x86_64
+
+on:
+  push:
+    tags: ['v*-openemux.*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build and attach the binary to (e.g. v1.22.2-openemux.1)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  # libretro's own Linux build of the same upstream version: the tree our
+  # binary is dropped into, and what the checks compare against.
+  UPSTREAM_URL: https://buildbot.libretro.com/stable/1.22.2/linux/x86_64/RetroArch.7z
+  UPSTREAM_SHA256: 7d62da9a21397d6e1b9490785cedbeafd262781b50115076736fbe8a77ef30e9
+  ASSET: retroarch-linux-x86_64
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Which source
+        id: ref
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch) echo "ref=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"; echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT" ;;
+            push) echo "ref=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT" ;;
+            *) echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"; echo "tag=" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          path: src
+
+      # The recipe from the workflow's own commit: the tag of a first release
+      # may predate it (v1.22.2-openemux.1 does).
+      - uses: actions/checkout@v4
+        with:
+          path: recipe
+          sparse-checkout: pkg/openemux
+
+      - name: Build in ubuntu:16.04
+        run: |
+          cp recipe/pkg/openemux/build-linux.sh "$RUNNER_TEMP/build-linux.sh"
+          docker run --rm -v "$PWD/src:/src" -v "$RUNNER_TEMP:/recipe:ro" -w /src ubuntu:16.04 \
+            sh /recipe/build-linux.sh
+
+      - name: Set RUNPATH like upstream's binary
+        run: |
+          sudo apt-get update
+          # patchelf and 7-Zip for the steps below; the rest so both binaries
+          # can start on the runner for --features and --version.
+          sudo apt-get install -y --no-install-recommends patchelf p7zip-full \
+            libgl1 libegl1 libgbm1 libdrm2 libasound2t64 libpulse0 libjack-jackd2-0 \
+            libwayland-client0 libwayland-egl1 libwayland-cursor0 libxkbcommon0 \
+            libsdl2-2.0-0 libv4l-0t64 libfreetype6 libfontconfig1 libx11-xcb1 \
+            libxss1 libxxf86vm1 libxinerama1 libxrandr2 libxi6
+          patchelf --set-rpath '$ORIGIN/../lib' src/build/openemux/retroarch
+          readelf -d src/build/openemux/retroarch | grep -E 'RUNPATH|RPATH'
+
+      - name: Fetch upstream's build
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/RetroArch.7z" "$UPSTREAM_URL"
+          echo "$UPSTREAM_SHA256  $RUNNER_TEMP/RetroArch.7z" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/upstream"
+          cd "$RUNNER_TEMP/upstream"
+          7z x -y "$RUNNER_TEMP/RetroArch.7z" -r '*.AppImage' > /dev/null
+          image="$(find . -name '*.AppImage' | head -1)"
+          chmod +x "$image"
+          "$image" --appimage-extract > /dev/null
+
+      - name: Check against upstream
+        run: sh recipe/pkg/openemux/check-linux.sh src/build/openemux/retroarch "$RUNNER_TEMP/upstream/squashfs-root"
+
+      - name: Package
+        run: |
+          mkdir -p out
+          cp src/build/openemux/retroarch "out/$ASSET"
+          chmod 0755 "out/$ASSET"
+          (cd out && sha256sum "$ASSET" > "$ASSET.sha256" && cat "$ASSET.sha256" && stat -c '%s bytes' "$ASSET")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ASSET }}
+          path: out/
+
+      - name: Attach to the release
+        if: steps.ref.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ref.outputs.tag }}
+        run: gh release upload "$TAG" "out/$ASSET" "out/$ASSET.sha256" --clobber --repo "$GITHUB_REPOSITORY"

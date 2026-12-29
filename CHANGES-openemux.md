@@ -42,3 +42,11 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
 
 The build recipes for the binaries OpenEmux ships live in this repository's workflows, one per
 platform, and are the corresponding source of each release asset together with this tree.
+
+- **Linux x86_64** (`retroarch-linux-x86_64`): `.github/workflows/openemux-linux.yml` builds the
+  tag in `ubuntu:16.04` with `pkg/openemux/build-linux.sh`, the same base as libretro's buildbot
+  AppImage, sets `RUNPATH` to `$ORIGIN/../lib`, and checks it against libretro's own 1.22.2 build
+  with `pkg/openemux/check-linux.sh` (same `--features`, libraries, glibc floor and `RUNPATH`).
+  OpenEmux drops it into that upstream AppImage's unwrapped tree in place of `usr/bin/retroarch`;
+  the 56 bundled libraries are libretro's, unchanged. To build it yourself:
+  `docker run --rm -v "$PWD:/src" -w /src ubuntu:16.04 sh pkg/openemux/build-linux.sh`.
