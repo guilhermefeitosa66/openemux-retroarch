@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2021 - Daniel De Matteis
  *
@@ -883,6 +885,13 @@ typedef struct
    bool frame_delay_pause;
 
    bool threaded;
+
+   /* Share of the window's height kept clear at the bottom of the
+    * computed viewport (e.g. for an overlay control bar). A negative
+    * the active overlay page and the VIEWPORT_RESERVE command set it;
+    * while unset, video_viewport_reserve_bottom from the config applies. */
+   float viewport_reserve_override;
+   bool viewport_reserve_overridden;
 } video_driver_state_t;
 
 typedef struct video_frame_delay_auto
@@ -951,6 +960,12 @@ void video_driver_set_aspect_ratio(void);
 void video_driver_update_viewport(struct video_viewport* vp, bool force_full, bool keep_aspect);
 
 void video_driver_apply_state_changes(void);
+
+/* Bottom reserve of the computed viewport, as a share of its full height
+ * (0.0 - 0.5). A negative value goes back to the configured default.
+ * The picture, the pointer mapping and every resize follow it. */
+void video_driver_set_viewport_reserve_bottom(float share);
+float video_driver_get_viewport_reserve_bottom(void);
 
 void video_driver_cached_frame(void);
 

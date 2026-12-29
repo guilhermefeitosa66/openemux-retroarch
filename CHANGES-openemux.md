@@ -1,0 +1,44 @@
+# RetroArch with OpenEmux patches
+
+This repository is [RetroArch](https://github.com/libretro/RetroArch) **1.22.2** with a small,
+frontend-only patch set from the [OpenEmux](https://github.com/guilhermefeitosa66/OpenEmux)
+project. It exists because OpenEmux ships its own RetroArch build with every desktop package, and
+GPLv3 requires the exact source of those binaries to be public. Nothing here touches cores.
+
+It is RetroArch, under RetroArch's own licence (GPL-3.0-or-later, see `COPYING`). It is not an
+official libretro build: report problems with it to OpenEmux, not to libretro.
+
+## Branches and tags
+
+- `openemux-1.22` (default): upstream tag `v1.22.2` plus the commits below.
+- `v1.22.2-openemux.<n>`: the exact source of each set of binaries OpenEmux ships, attached to the
+  release of the same name.
+- `master`: upstream's, untouched.
+
+## Changes against v1.22.2
+
+All by the OpenEmux project, 2026-12-29. Every modified file says so in its header.
+
+1. **Viewport bottom reserve.** RetroArch can keep a share of the window's height clear at the
+   bottom of the picture, for an overlay control bar. The picture is fitted into the rows above
+   it, for any aspect ratio, and the pointer/touch mapping, resize and fullscreen follow, since
+   they all read the same computed viewport. A custom viewport is left alone.
+   - Config key `video_viewport_reserve_bottom` (share of the height, `0.0`-`0.5`, default `0`).
+   - Network command `VIEWPORT_RESERVE <share>`; `-1` goes back to the config value.
+   - Overlay key `overlayN_viewport_reserve_bottom = <share>`, applied whenever that page becomes
+     active and reset when the overlay is disabled.
+   - Files: `gfx/video_driver.c`, `gfx/video_driver.h`, `configuration.c`, `configuration.h`,
+     `command.c`, `command.h`, `input/input_driver.c`, `input/input_overlay.h`,
+     `tasks/task_overlay.c`.
+2. **Overlay key buffer.** `task_overlay_deferred_load()` built the per-page keys in a 32-byte
+   buffer, which silently truncated any key of 32 characters or more. It is 64 bytes now
+   (`tasks/task_overlay.c`).
+3. **Version string.** `retroarch --version` and the log say `1.22.2-openemux.1`
+   (`openemux_version.h`, `retroarch.c`), so these builds are never mistaken for stock ones.
+4. **CI.** Upstream's GitHub workflows are removed from this branch (they build every platform
+   libretro supports); this repository's own build workflows replace them.
+
+## Building
+
+The build recipes for the binaries OpenEmux ships live in this repository's workflows, one per
+platform, and are the corresponding source of each release asset together with this tree.

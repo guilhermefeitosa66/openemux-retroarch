@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2021 - Daniel De Matteis
  *  Copyright (C) 2012-2015 - Michael Lelli
@@ -205,6 +207,7 @@
 #include "version.h"
 #include "version_git.h"
 
+#include "openemux_version.h"
 #include "retroarch.h"
 
 #include "accessibility.h"
@@ -6454,7 +6457,7 @@ static void retroarch_print_version(void)
          msg_hash_to_str(MSG_PROGRAM),
          msg_hash_to_str(MSG_LIBRETRO_FRONTEND));
 
-   fprintf(stdout, "Version: %s", PACKAGE_VERSION);
+   fprintf(stdout, "Version: %s", PACKAGE_VERSION OPENEMUX_VERSION_SUFFIX);
 #ifdef HAVE_GIT_VERSION
    fprintf(stdout, " (Git %s)", retroarch_git_version);
 #endif
@@ -7645,7 +7648,7 @@ static bool retroarch_parse_input_and_config(
 
 #ifdef HAVE_GIT_VERSION
    RARCH_LOG("RetroArch %s (Git %s)\n",
-         PACKAGE_VERSION, retroarch_git_version);
+         PACKAGE_VERSION OPENEMUX_VERSION_SUFFIX, retroarch_git_version);
 #endif
 
    if (explicit_menu)
@@ -7873,7 +7876,7 @@ bool retroarch_main_init(int argc, char *argv[])
 #ifdef HAVE_GIT_VERSION
          snprintf(str_output, sizeof(str_output),
                "%s: %s" "\n"
-               FILE_PATH_LOG_INFO " Version: " PACKAGE_VERSION "\n"
+               FILE_PATH_LOG_INFO " Version: " PACKAGE_VERSION OPENEMUX_VERSION_SUFFIX "\n"
                FILE_PATH_LOG_INFO " Git: %s" "\n"
                FILE_PATH_LOG_INFO " Built: " __DATE__ "\n"
                FILE_PATH_LOG_INFO " =================================================\n",
@@ -7884,7 +7887,7 @@ bool retroarch_main_init(int argc, char *argv[])
 #else
          snprintf(str_output, sizeof(str_output),
                "%s: %s" "\n"
-               FILE_PATH_LOG_INFO " Version: " PACKAGE_VERSION "\n"
+               FILE_PATH_LOG_INFO " Version: " PACKAGE_VERSION OPENEMUX_VERSION_SUFFIX "\n"
                FILE_PATH_LOG_INFO " Built: " __DATE__ "\n"
                FILE_PATH_LOG_INFO " =================================================\n",
                msg_hash_to_str(MSG_CAPABILITIES),

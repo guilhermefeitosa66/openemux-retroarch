@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *  Copyright (C) 2021      - David G.F.
@@ -942,6 +944,19 @@ bool command_version(command_t *cmd, const char* arg)
    reply[  _len] = '\n';
    reply[++_len] = '\0';
    cmd->replier(cmd, reply, _len);
+   return true;
+}
+
+bool command_viewport_reserve(command_t *cmd, const char* arg)
+{
+   char *end   = NULL;
+   float share;
+   if (string_is_empty(arg))
+      return false;
+   share = (float)strtod(arg, &end);
+   if (end == arg)
+      return false;
+   video_driver_set_viewport_reserve_bottom(share);
    return true;
 }
 

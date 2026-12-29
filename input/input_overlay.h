@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *
@@ -269,6 +271,8 @@ struct overlay
    float x, y, w, h;
    float center_x, center_y;
    float aspect_ratio;
+   /* overlayN_viewport_reserve_bottom; negative when the page has none */
+   float viewport_reserve_bottom;
 
    struct
    {

@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2021 - Daniel De Matteis
  *
@@ -2099,6 +2101,61 @@ void video_driver_set_aspect_ratio(void)
       video_st->poke->set_aspect_ratio(video_st->data, aspect_ratio_idx);
 }
 
+/* Set while video_viewport_get_scaled_integer has already taken the
+ * reserve out, so its fallbacks to the aspect path do not take it twice. */
+static unsigned video_viewport_reserve_suppressed = 0;
+
+static bool settings_custom_vp_active(void)
+{
+   settings_t *settings = config_get_ptr();
+   return settings
+      && settings->uints.video_aspect_ratio_idx == ASPECT_RATIO_CUSTOM;
+}
+
+static float video_viewport_reserve_share(void)
+{
+   video_driver_state_t *video_st = &video_driver_st;
+   settings_t *settings           = config_get_ptr();
+   float share                    = video_st->viewport_reserve_overridden
+      ? video_st->viewport_reserve_override
+      : (settings ? settings->floats.video_viewport_reserve_bottom : 0.0f);
+   if (share <= 0.0f)
+      return 0.0f;
+   return (share > 0.5f) ? 0.5f : share;
+}
+
+/* Rows kept clear at the bottom of a viewport of @height rows. */
+static unsigned video_viewport_reserve_rows(unsigned height)
+{
+   unsigned rows;
+   if (video_viewport_reserve_suppressed || height < 2)
+      return 0;
+   rows = (unsigned)roundf(height * video_viewport_reserve_share());
+   return (rows >= height) ? height - 1 : rows;
+}
+
+void video_driver_set_viewport_reserve_bottom(float share)
+{
+   video_driver_state_t *video_st = &video_driver_st;
+   bool overridden                = share >= 0.0f;
+   if (share > 0.5f)
+      share = 0.5f;
+   if (     overridden == video_st->viewport_reserve_overridden
+         && (!overridden || share == video_st->viewport_reserve_override))
+      return;
+   video_st->viewport_reserve_overridden = overridden;
+   video_st->viewport_reserve_override   = overridden ? share : 0.0f;
+   RARCH_LOG("[Video] Viewport bottom reserve: %s%.4f.\n",
+         overridden ? "" : "default ", video_viewport_reserve_share());
+   /* Every driver recomputes its viewport on the next frame. */
+   video_driver_apply_state_changes();
+}
+
+float video_driver_get_viewport_reserve_bottom(void)
+{
+   return video_viewport_reserve_share();
+}
+
 void video_viewport_get_scaled_aspect(struct video_viewport *vp,
       unsigned vp_width, unsigned vp_height, bool y_down)
 {
@@ -2167,6 +2224,17 @@ void video_viewport_get_scaled_aspect2(struct video_viewport *vp,
    else
    {
       float delta;
+      unsigned reserve = video_viewport_reserve_rows(vp_height);
+
+      if (reserve)
+      {
+         /* The picture is fitted into the rows above the reserve, whatever
+          * its shape: tall two-screen layouts shrink too. */
+         device_aspect *= (float)vp_height / (float)(vp_height - reserve);
+         vp_height     -= reserve;
+         if (!y_down)
+            y          += reserve;
+      }
 
       if (fabsf(device_aspect - desired_aspect) < 0.0001f)
       {
@@ -2413,7 +2481,7 @@ bool video_driver_get_viewport_info(struct video_viewport *viewport)
  * Gets viewport scaling dimensions based on
  * scaled integer aspect ratio.
  **/
-void video_viewport_get_scaled_integer(struct video_viewport *vp,
+static void video_viewport_get_scaled_integer_(struct video_viewport *vp,
       unsigned width, unsigned height,
       float aspect_ratio, bool keep_aspect,
       bool y_down)
@@ -2748,6 +2816,21 @@ void video_viewport_get_scaled_integer(struct video_viewport *vp,
    /* Statistics */
    video_st->scale_width  = vp->width;
    video_st->scale_height = vp->height;
+}
+
+void video_viewport_get_scaled_integer(struct video_viewport *vp,
+      unsigned width, unsigned height,
+      float aspect_ratio, bool keep_aspect,
+      bool y_down)
+{
+   unsigned reserve = (settings_custom_vp_active())
+      ? 0 : video_viewport_reserve_rows(height);
+   video_viewport_reserve_suppressed++;
+   video_viewport_get_scaled_integer_(vp, width, height - reserve,
+         aspect_ratio, keep_aspect, y_down);
+   video_viewport_reserve_suppressed--;
+   if (!y_down)
+      vp->y += reserve;
 }
 
 void video_driver_display_type_set(enum rarch_display_type type)

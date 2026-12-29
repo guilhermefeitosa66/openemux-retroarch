@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2016 - Daniel De Matteis
  *  Copyright (C) 2021      - David G.F.
@@ -438,6 +440,7 @@ bool command_write_ram(command_t *cmd, const char *arg);
 bool command_read_memory(command_t *cmd, const char *arg);
 bool command_write_memory(command_t *cmd, const char *arg);
 bool command_load_core(command_t *cmd, const char* arg);
+bool command_viewport_reserve(command_t *cmd, const char* arg);
 
 static const struct cmd_action_map action_map[] = {
 #if defined(HAVE_CG) || defined(HAVE_GLSL) || defined(HAVE_SLANG) || defined(HAVE_HLSL)
@@ -464,6 +467,8 @@ static const struct cmd_action_map action_map[] = {
    { "LOAD_FILES", command_load_savefiles, "No argument"},
 
    { "LOAD_CORE", command_load_core, "<core path>"},
+
+   { "VIEWPORT_RESERVE", command_viewport_reserve, "<share of the height, 0.0-0.5; -1 for the default>"},
 };
 
 static const struct cmd_map map[] = {

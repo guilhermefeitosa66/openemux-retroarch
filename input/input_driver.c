@@ -1,5 +1,7 @@
 /**
  *  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *  Copyright (C) 2016-2019 - Andr s Su rez (input mapper code)
@@ -2926,6 +2928,11 @@ void input_overlay_load_active(
    input_overlay_set_alpha_mod(visibility, ol, opacity);
    input_overlay_set_vertex_geom(ol);
 
+   /* The page decides how much of the screen the game leaves to it;
+    * a page without the key gives the config's default back. */
+   video_driver_set_viewport_reserve_bottom(
+         ol->active->viewport_reserve_bottom);
+
    if (ol->iface->full_screen)
       ol->iface->full_screen(ol->iface_data,
             (ol->active->flags & OVERLAY_FULL_SCREEN));
@@ -5257,6 +5264,9 @@ static void input_overlay_enable_(bool enable)
       if (ol->iface && ol->iface->enable)
          ol->iface->enable(ol->iface_data, false);
       ol->iface = NULL;
+
+      /* No overlay on screen: nothing to keep clear for it. */
+      video_driver_set_viewport_reserve_bottom(-1.0f);
 
       memset(&ol->overlay_state, 0, sizeof(input_overlay_state_t));
       memset(&ol->pointer_state, 0, sizeof(input_overlay_pointer_state_t));

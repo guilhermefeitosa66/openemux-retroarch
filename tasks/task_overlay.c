@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *
  *  RetroArch is free software: you can redistribute it and/or modify it under the terms
@@ -678,7 +680,7 @@ static void task_overlay_deferred_load(retro_task_t *task)
    for (i = 0; i < loader->pos_increment; i++, loader->pos++)
    {
       size_t _len;
-      char conf_key[32];
+      char conf_key[64];
       char tmp_str[PATH_MAX_LENGTH];
       float tmp_float                   = 0.0;
       bool tmp_bool                     = false;
@@ -807,6 +809,13 @@ static void task_overlay_deferred_load(retro_task_t *task)
 
       config_get_array(conf, overlay->config.names.key,
             overlay->name, sizeof(overlay->name));
+
+      /* Share of the screen this page keeps clear under the game */
+      strlcpy(conf_key + _len, "_viewport_reserve_bottom", sizeof(conf_key) - _len);
+      if (config_get_float(conf, conf_key, &tmp_float) && tmp_float >= 0.0f)
+         overlay->viewport_reserve_bottom = tmp_float;
+      else
+         overlay->viewport_reserve_bottom = -1.0f;
 
       /* Attempt to determine native aspect ratio */
       strlcpy(conf_key + _len, "_aspect_ratio", sizeof(conf_key) - _len);

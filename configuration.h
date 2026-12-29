@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2016 - Daniel De Matteis
  *  Copyright (C) 2014-2016 - Jean-André Santoni
@@ -400,6 +402,7 @@ typedef struct settings
       float placeholder;
       float video_aspect_ratio;
       float video_vp_bias_x;
+      float video_viewport_reserve_bottom;
       float video_vp_bias_y;
 #if defined(RARCH_MOBILE)
       float video_vp_bias_portrait_x;
