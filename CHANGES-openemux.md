@@ -50,3 +50,13 @@ platform, and are the corresponding source of each release asset together with t
   OpenEmux drops it into that upstream AppImage's unwrapped tree in place of `usr/bin/retroarch`;
   the 56 bundled libraries are libretro's, unchanged. To build it yourself:
   `docker run --rm -v "$PWD:/src" -w /src ubuntu:16.04 sh pkg/openemux/build-linux.sh`.
+- **Windows x86_64** (`RetroArch-Win64-openemux.7z`): `.github/workflows/openemux-windows.yml`
+  cross-builds the tag's `retroarch.exe` with `pkg/openemux/build-windows.sh` in libretro's own
+  MXE image (`libretro-build-mxe-win64-cross:gcc10`, the toolchain upstream's
+  `Windows-x64-MXE.yml` and the buildbot exe use: GCC 10.2, Qt5, FFmpeg and SDL2 as DLLs), checks
+  it against libretro's own 1.22.2 exe (`pkg/openemux/check-windows-imports.sh`: the same imported
+  DLLs, all in the tree; `pkg/openemux/check-windows.sh`, on Windows: the same `--features` and
+  the OpenEmux version marker), and repacks libretro's 1.22.2 `RetroArch.7z` tree with it in place
+  of `retroarch.exe`. Every other file of the archive is libretro's, unchanged. To build it
+  yourself:
+  `docker run --rm --user root -v "$PWD:/src" -w /src reallibretroretroarch/libretro-build-mxe-win64-cross:gcc10 sh pkg/openemux/build-windows.sh`.
