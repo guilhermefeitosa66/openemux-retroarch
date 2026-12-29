@@ -23,8 +23,11 @@ env:
   # exe is dropped into, and what the checks compare against.
   UPSTREAM_URL: https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch.7z
   UPSTREAM_SHA256: b2139b1d0f9d4526dc6b5ce23cbb3efdc766096fa6f2c3df016818b486ac6372
-  # The cross-compiler upstream's Windows-x64-MXE.yml builds with.
-  MXE_IMAGE: git.libretro.com:5050/libretro-infrastructure/libretro-build-mxe-win64-cross:gcc10
+  # The cross-compiler upstream's Windows-x64-MXE.yml builds with
+  # (git.libretro.com:5050/libretro-infrastructure/libretro-build-mxe-win64-cross:gcc10),
+  # from libretro's Docker Hub mirror of it, pinned by digest: libretro's own
+  # registry does not answer outside its network.
+  MXE_IMAGE: reallibretroretroarch/libretro-build-mxe-win64-cross:gcc10@sha256:3545bbd015ac8dc57a514ef40f8a344c11533ebda6e8820af15d08c37646361b
   ASSET: RetroArch-Win64-openemux.7z
 
 jobs:

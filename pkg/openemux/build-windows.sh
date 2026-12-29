@@ -11,8 +11,12 @@
 # changes.
 #
 #   docker run --rm --user root -v "$PWD:/src" -w /src \
-#     git.libretro.com:5050/libretro-infrastructure/libretro-build-mxe-win64-cross:gcc10 \
+#     reallibretroretroarch/libretro-build-mxe-win64-cross:gcc10 \
 #     sh pkg/openemux/build-windows.sh
+#
+# (libretro's Docker Hub mirror of
+# git.libretro.com:5050/libretro-infrastructure/libretro-build-mxe-win64-cross:gcc10;
+# the workflow pins its digest.)
 #
 # Writes build/openemux/retroarch.exe (stripped).
 set -eu
