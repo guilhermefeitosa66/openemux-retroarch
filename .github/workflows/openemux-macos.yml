@@ -1,0 +1,152 @@
+# OpenEmux patches -- builds the universal (arm64 + x86_64) macOS RetroArch
+# binary OpenEmux ships, checks it against upstream's own 1.22.2
+# RetroArch_Metal.app, and attaches it to the release of the tag it was built
+# from, inside that app, re-signed ad hoc, in a .dmg. This workflow and the
+# tag's tree are the corresponding source of that binary (GPLv3 section 6).
+name: OpenEmux macOS universal
+
+on:
+  push:
+    tags: ['v*-openemux.*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build and attach the .dmg to (e.g. v1.22.2-openemux.1)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  # libretro's own universal macOS build of the same upstream version: the app
+  # our binary is dropped into, and what the checks compare against.
+  UPSTREAM_URL: https://buildbot.libretro.com/stable/1.22.2/apple/osx/universal/RetroArch_Metal.dmg
+  UPSTREAM_SHA256: 81b79121ba26d539064ae13b4d0419a120c3d165afbe656cf5f5412b15fdb434
+  ASSET: RetroArch-macOS-openemux.dmg
+
+jobs:
+  build:
+    # The image OpenEmux's own macOS workflow builds the Apple Silicon .dmg on.
+    runs-on: macos-15
+    timeout-minutes: 90
+    outputs:
+      tag: ${{ steps.ref.outputs.tag }}
+    steps:
+      - name: Which source
+        id: ref
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch) echo "ref=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"; echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT" ;;
+            push) echo "ref=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT" ;;
+            *) echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"; echo "tag=" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          path: src
+
+      # The recipe from the workflow's own commit: the tag of a first release
+      # may predate it (v1.22.2-openemux.1 does).
+      - uses: actions/checkout@v4
+        with:
+          path: recipe
+          sparse-checkout: pkg/openemux
+
+      - name: Build with upstream's Xcode recipe
+        run: |
+          cp recipe/pkg/openemux/build-macos.sh "$RUNNER_TEMP/build-macos.sh"
+          (cd src && sh "$RUNNER_TEMP/build-macos.sh")
+
+      - name: Fetch upstream's build
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/upstream.dmg" "$UPSTREAM_URL"
+          echo "$UPSTREAM_SHA256  $RUNNER_TEMP/upstream.dmg" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/upstream"
+          hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/upstream.dmg"
+          ls -la "$RUNNER_TEMP/mnt"
+          ditto "$RUNNER_TEMP/mnt/RetroArch.app" "$RUNNER_TEMP/upstream/RetroArch.app"
+          hdiutil detach -quiet "$RUNNER_TEMP/mnt"
+          codesign -dv --entitlements - "$RUNNER_TEMP/upstream/RetroArch.app" 2>&1 || true
+          ls "$RUNNER_TEMP/upstream/RetroArch.app/Contents" "$RUNNER_TEMP/upstream/RetroArch.app/Contents/Frameworks" 2>/dev/null || true
+
+      - name: Check the binary against upstream's
+        run: sh recipe/pkg/openemux/check-macos-binary.sh src/build/openemux/RetroArch "$RUNNER_TEMP/upstream/RetroArch.app"
+
+      - name: Package
+        run: |
+          APP="$RUNNER_TEMP/upstream/RetroArch.app"
+          # Upstream's entitlements, kept for our binary (ad hoc, so without
+          # the hardened runtime: no library validation for the cores).
+          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/entitlements.plist" 2>/dev/null || true
+          cp src/build/openemux/RetroArch "$APP/Contents/MacOS/RetroArch"
+          if [ -s "$RUNNER_TEMP/entitlements.plist" ]; then
+            codesign --force --deep -s - --entitlements "$RUNNER_TEMP/entitlements.plist" "$APP"
+          else
+            codesign --force --deep -s - "$APP"
+          fi
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          mkdir -p "$RUNNER_TEMP/stage" out
+          ditto "$APP" "$RUNNER_TEMP/stage/RetroArch.app"
+          hdiutil create -volname RetroArch -srcfolder "$RUNNER_TEMP/stage" -format UDZO -ov "out/$ASSET"
+          (cd out && shasum -a 256 "$ASSET" > "$ASSET.sha256" && cat "$ASSET.sha256" && stat -f '%z bytes' "$ASSET")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ASSET }}
+          path: out/
+          compression-level: 0
+
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each runs its own slice of the universal binary: the images
+        # OpenEmux's macOS workflow builds the two .dmg files on.
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: recipe
+          sparse-checkout: pkg/openemux
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ASSET }}
+          path: out
+
+      - name: Unpack upstream's and ours
+        run: |
+          (cd out && shasum -a 256 -c "$ASSET.sha256")
+          curl -fsSL --retry 3 -o upstream.dmg "$UPSTREAM_URL"
+          echo "$UPSTREAM_SHA256  upstream.dmg" | shasum -a 256 -c -
+          for name in upstream ours; do
+            dmg=upstream.dmg; [ "$name" = ours ] && dmg="out/$ASSET"
+            mkdir -p "mnt-$name" "$name"
+            hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "mnt-$name" "$dmg"
+            ditto "mnt-$name/RetroArch.app" "$name/RetroArch.app"
+            hdiutil detach -quiet "mnt-$name"
+          done
+
+      - name: Check features, version and signature against upstream
+        run: sh recipe/pkg/openemux/check-macos.sh upstream/RetroArch.app ours/RetroArch.app
+
+  attach:
+    needs: [build, check]
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ASSET }}
+          path: out
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: gh release upload "$TAG" "out/$ASSET" "out/$ASSET.sha256" --clobber --repo "$GITHUB_REPOSITORY"
