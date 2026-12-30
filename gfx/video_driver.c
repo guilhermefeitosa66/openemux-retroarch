@@ -4524,7 +4524,7 @@ static void video_driver_reinit_context(settings_t *settings, int flags)
 /* OpenEmux: whether the running context driver keeps a hardware core's
  * context across a reinit when VIDEO_FLAG_CACHE_CONTEXT asks it to, and
  * acknowledges that (VIDEO_FLAG_CACHE_CONTEXT_ACK) so the core is not told
- * its context was reset. GLX, WGL, SDL GL and the macOS GL context do;
+ * its context was reset. GLX, WGL and the macOS GL context do;
  * Vulkan keeps its device in vulkan_common.c whatever the context driver.
  * Any other (EGL, Wayland GL, D3D) is left as upstream has it. */
 static bool video_driver_context_is_kept(const video_driver_state_t *video_st)
