@@ -33,10 +33,32 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
 2. **Overlay key buffer.** `task_overlay_deferred_load()` built the per-page keys in a 32-byte
    buffer, which silently truncated any key of 32 characters or more. It is 64 bytes now
    (`tasks/task_overlay.c`).
-3. **Version string.** `retroarch --version` and the log say `1.22.2-openemux.1`
+3. **Version string.** `retroarch --version` and the log say `1.22.2-openemux.<n>`, the
+   number of the release tag (`1.22.2-openemux.2` today)
    (`openemux_version.h`, `retroarch.c`), so these builds are never mistaken for stock ones.
 4. **CI.** Upstream's GitHub workflows are removed from this branch (they build every platform
    libretro supports); this repository's own build workflows replace them.
+5. **The fullscreen toggle keeps the game's video running** (2026-12-30). Upstream toggles
+   fullscreen by tearing every driver down and building them again (`CMD_EVENT_REINIT`). That
+   destroys a hardware-rendered core's graphics context, and some cores come back from the
+   `context_reset` on their defaults instead of their options: Dolphin drops from the chosen
+   internal resolution to the console's own. With windowed fullscreen on
+   (`video_windowed_fullscreen`) and a video driver that is not threaded, the toggle now resizes
+   the window the video driver already draws in, and the driver sees an ordinary resize: no
+   reinit, no context reset. On X11 (`x`, `vk_x`, `egl_x` contexts) through
+   `_NET_WM_STATE_FULLSCREEN`, or by moving and resizing the window when there is no window
+   manager; on Windows (`d3d10`, `d3d11`, `d3d12`, `gl`, `glcore`, `vulkan`) by switching the
+   window to a borderless one over the monitor and back; on macOS (`cocoagl`, `cocoavk`) through
+   the same `setVideoMode` the video driver uses. Leaving fullscreen restores the window as it
+   was or, for a game started in fullscreen, at the size RetroArch works out for a window (now
+   worked out in that case too). Exclusive fullscreen, a threaded video driver, Wayland and any
+   other context still toggle as upstream does. Files: `retroarch.c`, `gfx/video_driver.c`,
+   `gfx/video_driver.h`, `gfx/common/x11_common.c`, `gfx/common/x11_common.h`,
+   `gfx/common/win32_common.c`, `gfx/common/win32_common.h`, `ui/drivers/ui_cocoa.m`.
+6. **`SAVE_STATE_SLOT <n>`** (2026-12-30), the network command that saves a state into a named
+   slot, backported from upstream (libretro/RetroArch pull request 19025, commit `5ff3a197a5`,
+   which also lets `GET_CONFIG_PARAM` answer `menu_active` and `cheevos_enable`). 1.22.2 has only
+   `LOAD_STATE_SLOT`. Files: `command.c`, `command.h`.
 
 ## Building
 

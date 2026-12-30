@@ -1,6 +1,7 @@
 /*  RetroArch - A frontend for libretro.
- *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
- *  see CHANGES-openemux.md for what changed.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
+ *  and 2026-12-30 (fullscreen toggle without a video reinit); see
+ *  CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2021 - Daniel De Matteis
  *
@@ -66,6 +67,19 @@
 #include "../list_special.h"
 #include "../retroarch.h"
 #include "../verbosity.h"
+
+#ifdef HAVE_X11
+#include "common/x11_common.h"
+#endif
+#if defined(_WIN32) && !defined(_XBOX) && !defined(__WINRT__)
+#include "common/win32_common.h"
+#endif
+
+#if defined(HAVE_COCOA_METAL) && defined(OSX)
+/* OpenEmux: ui/drivers/ui_cocoa.m. */
+bool cocoa_set_fullscreen_in_place(bool fullscreen,
+      unsigned width, unsigned height);
+#endif
 
 #define TIME_TO_FPS(last_time, new_time, frames) ((1000000.0f * (frames)) / ((new_time) - (last_time)))
 
@@ -3441,6 +3455,68 @@ const char* video_driver_get_gpu_api_version_string(void)
    return video_st->gpu_api_version_string;
 }
 
+/* OpenEmux: the window size the last video init worked out for windowed
+ * mode, restored when the fullscreen toggle leaves fullscreen in place. */
+static unsigned openemux_windowed_width  = 0;
+static unsigned openemux_windowed_height = 0;
+
+/* Added by the OpenEmux project: switch between windowed and windowed
+ * fullscreen by resizing the window the video driver already draws in,
+ * instead of tearing every driver down and building them again. That
+ * rebuild destroys the graphics context, and a hardware-rendered core
+ * resets its own state with it: Dolphin comes back at the console's native
+ * resolution whatever its options say. Returns false when it cannot be
+ * done in place (exclusive fullscreen, a threaded video driver, a context
+ * driver without support), and the caller falls back to the rebuild. */
+bool video_driver_set_fullscreen_in_place(bool fullscreen)
+{
+   video_driver_state_t *video_st = &video_driver_st;
+   settings_t *settings           = config_get_ptr();
+   const char *ident              = video_st->current_video_context.ident;
+   bool done                      = false;
+
+   if (     !settings->bools.video_windowed_fullscreen
+         || !video_st->data
+         || VIDEO_DRIVER_IS_THREADED_INTERNAL(video_st))
+      return false;
+   if (!ident)
+      ident = "";
+
+#ifdef HAVE_X11
+   if (     string_is_equal(ident, "x")
+         || string_is_equal(ident, "vk_x")
+         || string_is_equal(ident, "egl_x"))
+      done = x11_set_fullscreen_in_place(fullscreen,
+            openemux_windowed_width, openemux_windowed_height);
+#endif
+
+#if defined(_WIN32) && !defined(_XBOX) && !defined(__WINRT__)
+   /* The Direct3D drivers have no context driver (no ident): they, WGL and
+    * Vulkan all draw in main_window and resize on WM_SIZE. */
+   if (!done && video_st->current_video
+         && (     string_is_equal(video_st->current_video->ident, "d3d11")
+               || string_is_equal(video_st->current_video->ident, "d3d12")
+               || string_is_equal(video_st->current_video->ident, "d3d10")
+               || string_is_equal(video_st->current_video->ident, "gl")
+               || string_is_equal(video_st->current_video->ident, "glcore")
+               || string_is_equal(video_st->current_video->ident, "vulkan")))
+      done = win32_set_fullscreen_in_place(fullscreen,
+            openemux_windowed_width, openemux_windowed_height);
+#endif
+
+#if defined(HAVE_COCOA_METAL) && defined(OSX)
+   if (     string_is_equal(ident, "cocoagl")
+         || string_is_equal(ident, "cocoavk"))
+      done = cocoa_set_fullscreen_in_place(fullscreen,
+            openemux_windowed_width, openemux_windowed_height);
+#endif
+
+   if (done)
+      RARCH_LOG("[Video] Fullscreen toggled in place (%s), graphics context kept.\n",
+            fullscreen ? "fullscreen" : "windowed");
+   return done;
+}
+
 bool video_driver_init_internal(bool *video_is_threaded, bool verbosity_enabled)
 {
    video_info_t video;
@@ -3512,13 +3588,9 @@ bool video_driver_init_internal(bool *video_is_threaded, bool verbosity_enabled)
       video_st->aspect_ratio  = aspectratio_lut[new_aspect_idx].value;
    }
 
-   if (     settings->bools.video_fullscreen
-         || (video_st->flags & VIDEO_FLAG_FORCE_FULLSCREEN))
-   {
-      width  = settings->uints.video_fullscreen_x;
-      height = settings->uints.video_fullscreen_y;
-   }
-   else
+   /* OpenEmux: the windowed size is worked out even when starting in
+    * fullscreen, as the size to restore when the fullscreen toggle leaves
+    * it in place (video_driver_set_fullscreen_in_place). */
    {
 #ifdef __WINRT__
       if (is_running_on_xbox())
@@ -3639,6 +3711,15 @@ bool video_driver_init_internal(bool *video_is_threaded, bool verbosity_enabled)
             }
          }
       }
+   }
+
+   openemux_windowed_width  = width;
+   openemux_windowed_height = height;
+   if (     settings->bools.video_fullscreen
+         || (video_st->flags & VIDEO_FLAG_FORCE_FULLSCREEN))
+   {
+      width  = settings->uints.video_fullscreen_x;
+      height = settings->uints.video_fullscreen_y;
    }
 
    if (width && height)

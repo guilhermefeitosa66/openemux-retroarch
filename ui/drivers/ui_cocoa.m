@@ -1,4 +1,6 @@
 /* RetroArch - A frontend for libretro.
+ * Modified by the OpenEmux project on 2026-12-30 (fullscreen toggle without
+ * a video reinit); see CHANGES-openemux.md for what changed.
  * Copyright (C) 2013-2014 - Jason Fetters
  * Copyright (C) 2011-2017 - Daniel De Matteis
  *
@@ -1166,3 +1168,28 @@ ui_companion_driver_t ui_companion_cocoa = {
    &ui_application_cocoa,
    "cocoa",
 };
+
+/* Added by the OpenEmux project: the fullscreen toggle without a video
+ * reinit (video_driver_set_fullscreen_in_place). The window is taken into or
+ * out of fullscreen by the same setVideoMode the video driver's own
+ * set_video_mode calls, and the render view's resize reaches the video
+ * driver as an ordinary one, so the graphics context -- and a
+ * hardware-rendered core's own state with it -- is kept. */
+bool cocoa_set_fullscreen_in_place(bool fullscreen,
+      unsigned width, unsigned height)
+{
+#if defined(HAVE_COCOA_METAL)
+   gfx_ctx_mode_t mode;
+
+   if (!apple_platform)
+      return false;
+
+   mode.width      = width;
+   mode.height     = height;
+   mode.fullscreen = fullscreen;
+   [apple_platform setVideoMode:mode];
+   return true;
+#else
+   return false;
+#endif
+}

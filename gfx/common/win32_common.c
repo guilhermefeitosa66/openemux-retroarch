@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (fullscreen toggle without
+ *  a video reinit); see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *
  *  RetroArch is free software: you can redistribute it and/or modify it under the terms
@@ -2594,6 +2596,105 @@ bool win32_set_video_mode(void *data,
 
    if (g_win32_flags & WIN32_CMN_FLAG_QUIT)
       return false;
+   return true;
+}
+
+/* Added by the OpenEmux project: what the window was before the in-place
+ * fullscreen toggle took it over, put back when it leaves fullscreen. */
+static LONG_PTR openemux_windowed_style;
+static RECT     openemux_windowed_rect;
+static HMENU    openemux_windowed_menu;
+static bool     openemux_windowed_saved = false;
+
+/* Added by the OpenEmux project: switch the existing window between windowed
+ * and windowed fullscreen (a borderless window over the whole monitor), the
+ * way win32_set_style lays them out, without tearing the video driver down.
+ * The new size reaches the video driver as an ordinary WM_SIZE, so the
+ * graphics device -- and a hardware-rendered core's own state with it -- is
+ * kept. Leaving fullscreen puts back the window as it was, or, for a game
+ * started in fullscreen, a window of @width x @height centred on the
+ * monitor. */
+bool win32_set_fullscreen_in_place(bool fullscreen,
+      unsigned width, unsigned height)
+{
+   MONITORINFOEX current_mon;
+   RECT mon_rect;
+   HMONITOR hm_to_use = NULL;
+   unsigned mon_id    = 0;
+   HWND hwnd          = main_window.hwnd;
+
+   if (!hwnd)
+      return false;
+
+   win32_monitor_info(&current_mon, &hm_to_use, &mon_id);
+   mon_rect = current_mon.rcMonitor;
+
+   if (fullscreen)
+   {
+      if (!openemux_windowed_saved)
+      {
+         openemux_windowed_style = GetWindowLongPtr(hwnd, GWL_STYLE);
+         openemux_windowed_menu  = GetMenu(hwnd);
+         GetWindowRect(hwnd, &openemux_windowed_rect);
+         openemux_windowed_saved = true;
+      }
+
+      if (GetMenu(hwnd))
+         SetMenu(hwnd, NULL);
+      SetWindowLongPtr(hwnd, GWL_STYLE,
+            WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
+      SetWindowPos(hwnd, HWND_TOP,
+            mon_rect.left, mon_rect.top,
+            mon_rect.right  - mon_rect.left,
+            mon_rect.bottom - mon_rect.top,
+            SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+   }
+   else
+   {
+      if (!openemux_windowed_saved)
+      {
+         settings_t *settings = config_get_ptr();
+         RECT rect;
+         LONG_PTR style       = WS_OVERLAPPEDWINDOW
+            | WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
+
+         if (!width || !height)
+            return false;
+         if (settings && !settings->bools.video_window_show_decorations)
+         {
+            style &= ~WS_OVERLAPPEDWINDOW;
+            style |= WS_POPUP;
+         }
+         rect.left   = 0;
+         rect.top    = 0;
+         rect.right  = (LONG)width;
+         rect.bottom = (LONG)height;
+         AdjustWindowRect(&rect, (DWORD)style, FALSE);
+
+         openemux_windowed_style       = style | WS_VISIBLE;
+         openemux_windowed_menu        = NULL;
+         openemux_windowed_rect.left   = mon_rect.left
+            + ((mon_rect.right  - mon_rect.left) - (rect.right  - rect.left)) / 2;
+         openemux_windowed_rect.top    = mon_rect.top
+            + ((mon_rect.bottom - mon_rect.top)  - (rect.bottom - rect.top))  / 2;
+         openemux_windowed_rect.right  = openemux_windowed_rect.left
+            + (rect.right  - rect.left);
+         openemux_windowed_rect.bottom = openemux_windowed_rect.top
+            + (rect.bottom - rect.top);
+      }
+
+      SetWindowLongPtr(hwnd, GWL_STYLE, openemux_windowed_style);
+      if (openemux_windowed_menu)
+         SetMenu(hwnd, openemux_windowed_menu);
+      SetWindowPos(hwnd, HWND_NOTOPMOST,
+            openemux_windowed_rect.left, openemux_windowed_rect.top,
+            openemux_windowed_rect.right  - openemux_windowed_rect.left,
+            openemux_windowed_rect.bottom - openemux_windowed_rect.top,
+            SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+      openemux_windowed_saved = false;
+   }
+
+   SetForegroundWindow(hwnd);
    return true;
 }
 #endif
