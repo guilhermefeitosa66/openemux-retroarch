@@ -4530,7 +4530,7 @@ static void video_driver_reinit_context(settings_t *settings, int flags)
 static bool video_driver_context_is_kept(const video_driver_state_t *video_st)
 {
    static const char *const kept[] = {
-      "x", "wgl", "gl_sdl", "cocoagl",
+      "x", "wgl", "cocoagl",
       "vk_x", "vk_w", "vk_wayland", "cocoavk",
    };
    const char *ident = video_st->current_video_context.ident;

@@ -45,7 +45,7 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
    internal resolution to the console's own. For the toggle, the context is now kept, exactly as
    for a core that asks: `video_driver_reinit` sets `VIDEO_FLAG_CACHE_CONTEXT` while
    `VIDEO_FLAG_IS_SWITCHING_DISPLAY_MODE` is set, for a hardware core, on a context driver that
-   keeps and acknowledges it (GLX `x`, `wgl`, `gl_sdl`, `cocoagl`, and the Vulkan ones). The core
+   keeps and acknowledges it (GLX `x`, `wgl`, `cocoagl`, and the Vulkan ones). The core
    then gets no `context_destroy`/`context_reset` and keeps running as it was. The GLX driver kept its
    contexts but lost them with the driver data the reinit frees, so it created new ones anyway: it
    now hands them to the next init. The macOS GL context driver learnt to keep its contexts at all
