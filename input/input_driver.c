@@ -1,6 +1,7 @@
 /**
  *  RetroArch - A frontend for libretro.
- *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
+ *  and 2026-12-30 (the overlay page kept across a reload);
  *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
@@ -5390,6 +5391,61 @@ void input_overlay_check_mouse_cursor(void)
    }
 }
 
+/* OpenEmux: the page shown when its overlay was last torn down, kept by
+ * name, so a reload of the same overlay (a video reinit, which a core
+ * changing its geometry asks for: DeSmuME on a screen layout change)
+ * comes back on it instead of the first page. The page holds state the
+ * overlay has no other place for (which toggles are on, whether the bar is
+ * hidden). Ported from OpenEmux's Android build of RetroArch. */
+static char input_overlay_kept_path[PATH_MAX_LENGTH];
+static char input_overlay_kept_name[64];
+
+static void input_overlay_keep_active(const input_overlay_t *ol,
+      const char *path)
+{
+   if (     !ol
+         || !(ol->flags & INPUT_OVERLAY_ALIVE)
+         || !ol->active
+         || !ol->path
+         || !string_is_equal(ol->path, path))
+      return;
+   strlcpy(input_overlay_kept_path, path, sizeof(input_overlay_kept_path));
+   strlcpy(input_overlay_kept_name, ol->active->name,
+         sizeof(input_overlay_kept_name));
+}
+
+/* OpenEmux: a load that ends, or fails, uses the kept page up, so a later
+ * load of the same overlay (the next game's) opens on its first. */
+static void input_overlay_forget_active(void)
+{
+   *input_overlay_kept_path = '\0';
+   *input_overlay_kept_name = '\0';
+}
+
+/* OpenEmux: a freshly loaded overlay opens on the page kept above, when it
+ * is the same overlay and still has a page of that name. */
+static void input_overlay_restore_active(input_overlay_t *ol)
+{
+   size_t i;
+   if (     *input_overlay_kept_name
+         && ol->path
+         && string_is_equal(ol->path, input_overlay_kept_path))
+   {
+      for (i = 0; i < ol->size; i++)
+      {
+         if (string_is_equal(ol->overlays[i].name, input_overlay_kept_name))
+         {
+            ol->index  = i;
+            ol->active = &ol->overlays[i];
+            RARCH_LOG("[Overlay] Reloaded on page \"%s\".\n",
+                  input_overlay_kept_name);
+            break;
+         }
+      }
+   }
+   input_overlay_forget_active();
+}
+
 /* task_data = overlay_task_data_t* */
 static void input_overlay_loaded(retro_task_t *task,
       void *task_data, void *user_data, const char *err)
@@ -5404,13 +5460,17 @@ static void input_overlay_loaded(retro_task_t *task,
          && config_get_ptr()->bools.input_overlay_enable;
 
    if (err)
+   {
+      input_overlay_forget_active();
       return;
+   }
 
    ol              = (input_overlay_t*)calloc(1, sizeof(*ol));
    ol->overlays    = data->overlays;
    ol->size        = data->size;
    ol->active      = data->active;
    ol->path        = data->overlay_path;
+   input_overlay_restore_active(ol);
    ol->next_index  = (unsigned)((ol->index + 1) % ol->size);
    ol->flags      |= INPUT_OVERLAY_ALIVE;
    if (data->flags & OVERLAY_LOADER_IS_OSK)
@@ -5586,6 +5646,10 @@ void input_overlay_init(void)
       input_overlay_swap_with_cached();
       return;
    }
+
+   /* OpenEmux: reloading the overlay shown, or the one just set aside */
+   input_overlay_keep_active(ol_cache, path_overlay);
+   input_overlay_keep_active(ol, path_overlay);
 
    /* Cache current overlay when loading a different type */
    if (want_osk != (ol && (ol->flags & INPUT_OVERLAY_IS_OSK)))

@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (the next screen layout);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *  Copyright (C) 2016-2019 - Brad Parker
@@ -1192,6 +1194,7 @@ enum msg_hash_enums
 
    MENU_ENUM_LABEL_VALUE_INPUT_META_OVERLAY_NEXT, /* Hidden */
    MENU_ENUM_LABEL_VALUE_INPUT_META_OSK,
+   MENU_ENUM_LABEL_VALUE_INPUT_META_SCREEN_LAYOUT_NEXT,
 
    MENU_ENUM_LABEL_VALUE_INPUT_DEVICE_INDEX,
    MENU_ENUM_LABEL_VALUE_INPUT_DEVICE_TYPE,

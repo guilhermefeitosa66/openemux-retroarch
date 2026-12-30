@@ -1,6 +1,7 @@
 /*  RetroArch - A frontend for libretro.
  *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
- *  and 2026-12-30 (SAVE_STATE_SLOT, backported from upstream);
+ *  and 2026-12-30 (SAVE_STATE_SLOT, backported from upstream; SET_CORE_OPTION;
+ *  the next screen layout);
  *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
@@ -32,6 +33,7 @@
 #include <streams/stdin_stream.h>
 #include <streams/file_stream.h>
 #include <string/stdstring.h>
+#include <compat/posix_string.h>
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -993,6 +995,151 @@ bool command_version(command_t *cmd, const char* arg)
    cmd->replier(cmd, reply, _len);
    return true;
 }
+
+bool command_core_option_set(const char *key, const char *value)
+{
+   runloop_state_t       *runloop_st = runloop_state_get_ptr();
+   core_option_manager_t *opt        = runloop_st ? runloop_st->core_options : NULL;
+   size_t idx                        = 0;
+   size_t val_idx                    = 0;
+
+   if (string_is_empty(key) || !value)
+      return false;
+   if (!opt || !opt->size)
+   {
+      RARCH_WARN("[Core Options] %s: the running core has no options.\n", key);
+      return false;
+   }
+   if (!core_option_manager_get_idx(opt, key, &idx))
+   {
+      RARCH_WARN("[Core Options] No such core option: %s.\n", key);
+      return false;
+   }
+   if (!core_option_manager_get_val_idx(opt, idx, value, &val_idx))
+   {
+      RARCH_WARN("[Core Options] %s does not take \"%s\".\n", key, value);
+      return false;
+   }
+   if (opt->opts[idx].index != val_idx)
+   {
+      core_option_manager_set_val(opt, idx, val_idx, true);
+      RARCH_LOG("[Core Options] %s set to \"%s\".\n", key, value);
+   }
+   return true;
+}
+
+unsigned command_core_options_apply(const char *list)
+{
+   char     buf[1024];
+   char    *save = NULL;
+   char    *pair;
+   unsigned set  = 0;
+
+   if (string_is_empty(list))
+      return 0;
+   strlcpy(buf, list, sizeof(buf));
+   for (pair = strtok_r(buf, ";", &save); pair; pair = strtok_r(NULL, ";", &save))
+   {
+      char *eq = strchr(pair, '=');
+      if (!eq)
+      {
+         RARCH_WARN("[Core Options] Not key=value: \"%s\".\n", pair);
+         continue;
+      }
+      *eq = '\0';
+      if (command_core_option_set(pair, eq + 1))
+         set++;
+   }
+   return set;
+}
+
+/* Whether every "key=value" of @layout, separated by ';', is the running
+ * core's value now. @layout is modified (cut at the ';'s and '='s). */
+static bool command_screen_layout_is_current(core_option_manager_t *opt,
+      char *layout)
+{
+   char *save = NULL;
+   char *pair;
+   bool  any  = false;
+
+   for (pair = strtok_r(layout, ";", &save); pair; pair = strtok_r(NULL, ";", &save))
+   {
+      size_t idx = 0;
+      struct core_option *option;
+      char *eq   = strchr(pair, '=');
+      if (!eq)
+         return false;
+      *eq = '\0';
+      if (!core_option_manager_get_idx(opt, pair, &idx))
+         return false;
+      option = &opt->opts[idx];
+      if (     !option->vals
+            || option->index >= option->vals->size
+            || !string_is_equal(option->vals->elems[option->index].data, eq + 1))
+         return false;
+      any = true;
+   }
+   return any;
+}
+
+bool command_screen_layout_next(const char *layouts)
+{
+   char    list[PATH_MAX_LENGTH];
+   char   *entries[32];
+   char   *save                      = NULL;
+   char   *entry;
+   size_t  count                     = 0;
+   size_t  i;
+   size_t  next                      = 0;
+   runloop_state_t       *runloop_st = runloop_state_get_ptr();
+   core_option_manager_t *opt        = runloop_st ? runloop_st->core_options : NULL;
+
+   if (string_is_empty(layouts) || !opt || !opt->size)
+      return false;
+   strlcpy(list, layouts, sizeof(list));
+   for (entry = strtok_r(list, "|", &save);
+         entry && count < ARRAY_SIZE(entries);
+         entry = strtok_r(NULL, "|", &save))
+      entries[count++] = entry;
+   if (!count)
+      return false;
+
+   for (i = 0; i < count; i++)
+   {
+      char layout[1024];
+      strlcpy(layout, entries[i], sizeof(layout));
+      if (command_screen_layout_is_current(opt, layout))
+      {
+         next = (i + 1) % count;
+         break;
+      }
+   }
+   RARCH_LOG("[Core Options] Screen layout %u of %u.\n",
+         (unsigned)(next + 1), (unsigned)count);
+   return command_core_options_apply(entries[next]) > 0;
+}
+
+#if defined(HAVE_COMMAND)
+/* SET_CORE_OPTION <key> <value>: the value may hold spaces
+ * (DeSmuME's "top only"); everything after the first space is it. */
+bool command_set_core_option(command_t *cmd, const char *arg)
+{
+   char        key[256];
+   const char *sp;
+
+   while (arg && *arg == ' ')
+      arg++;
+   if (string_is_empty(arg) || !(sp = strchr(arg, ' ')))
+      return false;
+   if ((size_t)(sp - arg) >= sizeof(key))
+      return false;
+   memcpy(key, arg, (size_t)(sp - arg));
+   key[sp - arg] = '\0';
+   while (*sp == ' ')
+      sp++;
+   return command_core_option_set(key, sp);
+}
+#endif
 
 bool command_viewport_reserve(command_t *cmd, const char* arg)
 {

@@ -1,6 +1,7 @@
 /*  RetroArch - A frontend for libretro.
  *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
- *  and 2026-12-30 (SAVE_STATE_SLOT, backported from upstream);
+ *  and 2026-12-30 (SAVE_STATE_SLOT, backported from upstream; SET_CORE_OPTION;
+ *  the next screen layout);
  *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2016 - Daniel De Matteis
@@ -417,6 +418,23 @@ void command_event_init_cheats(
       void *bsv_movie_data);
 #endif
 
+/* OpenEmux: set the running core's option @key to @value, one of the
+ * values it declares. False, with a log line, for no core options, an
+ * unknown key or a value the option does not take. Asking for the value
+ * it already has changes nothing and succeeds. */
+bool command_core_option_set(const char *key, const char *value);
+
+/* OpenEmux: every "key=value" of @list, separated by ';', through
+ * command_core_option_set. Returns how many were set. */
+unsigned command_core_options_apply(const char *list);
+
+/* OpenEmux: RARCH_SCREEN_LAYOUT_NEXT. @layouts is
+ * "key=value;key=value|key=value|...", one screen layout per '|': the
+ * first whose every option has its value now is the current one, and the
+ * one after it (the first, after the last, or when none is current) is
+ * set. Returns whether one was set. */
+bool command_screen_layout_next(const char *layouts);
+
 #if defined(HAVE_COMMAND)
 struct cmd_action_map
 {
@@ -443,6 +461,7 @@ bool command_read_memory(command_t *cmd, const char *arg);
 bool command_write_memory(command_t *cmd, const char *arg);
 bool command_load_core(command_t *cmd, const char* arg);
 bool command_viewport_reserve(command_t *cmd, const char* arg);
+bool command_set_core_option(command_t *cmd, const char* arg);
 
 static const struct cmd_action_map action_map[] = {
 #if defined(HAVE_CG) || defined(HAVE_GLSL) || defined(HAVE_SLANG) || defined(HAVE_HLSL)
@@ -472,6 +491,7 @@ static const struct cmd_action_map action_map[] = {
    { "LOAD_CORE", command_load_core, "<core path>"},
 
    { "VIEWPORT_RESERVE", command_viewport_reserve, "<share of the height, 0.0-0.5; -1 for the default>"},
+   { "SET_CORE_OPTION", command_set_core_option, "<key> <value>"},
 };
 
 static const struct cmd_map map[] = {
@@ -551,6 +571,7 @@ static const struct cmd_map map[] = {
 
    { "OVERLAY_NEXT",           RARCH_OVERLAY_NEXT },
    { "OSK",                    RARCH_OSK },
+   { "SCREEN_LAYOUT_NEXT",     RARCH_SCREEN_LAYOUT_NEXT },
 
 #if 0
    /* Deprecated */

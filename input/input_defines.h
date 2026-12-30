@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (the next screen layout);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *
@@ -192,6 +194,9 @@ enum
 
    RARCH_OVERLAY_NEXT,
    RARCH_OSK,
+
+   /* OpenEmux: the next of openemux_screen_layouts */
+   RARCH_SCREEN_LAYOUT_NEXT,
 
    RARCH_BIND_LIST_END,
 

@@ -34,7 +34,7 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
    buffer, which silently truncated any key of 32 characters or more. It is 64 bytes now
    (`tasks/task_overlay.c`).
 3. **Version string.** `retroarch --version` and the log say `1.22.2-openemux.<n>`, the
-   number of the release tag (`1.22.2-openemux.2` today)
+   number of the release tag (`1.22.2-openemux.3` today)
    (`openemux_version.h`, `retroarch.c`), so these builds are never mistaken for stock ones.
 4. **CI.** Upstream's GitHub workflows are removed from this branch (they build every platform
    libretro supports); this repository's own build workflows replace them.
@@ -59,6 +59,27 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
    slot, backported from upstream (libretro/RetroArch pull request 19025, commit `5ff3a197a5`,
    which also lets `GET_CONFIG_PARAM` answer `menu_active` and `cheevos_enable`). 1.22.2 has only
    `LOAD_STATE_SLOT`. Files: `command.c`, `command.h`.
+
+7. **`SET_CORE_OPTION <key> <value>`** (2026-12-30), the network command that sets an option of
+   the running core to one of the values it declares, as the Quick Menu would: the core sees it
+   through `RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE`, without a restart. The value is everything
+   after the first space (DeSmuME's `top only`). An unknown key or value changes nothing and is
+   logged. The same command OpenEmux's Android build of RetroArch has. Files: `command.c`,
+   `command.h`.
+8. **Next screen layout**, a hotkey (2026-12-30): `input_screen_layout_next` (and its `_btn`/`_axis`),
+   "Next Screen Layout" in the menu, the network command `SCREEN_LAYOUT_NEXT`, and an overlay
+   button's action `screen_layout_next`. It steps through the layouts the config key
+   `openemux_screen_layouts` lists, `key=value;key=value|key=value|...`, one per `|`: the first
+   whose every option has its value now is the current one, and the next one's options are set
+   as `SET_CORE_OPTION` would (the first, after the last or when none is current). Empty, it does
+   nothing. OpenEmux's in-game bar and its controls use it to change the DS and 3DS screen layout
+   while the game runs. The new bind is the last of the list, so every other bind keeps its index.
+   Files: `input/input_defines.h`, `config.def.keybinds.h`, `configuration.c`, `configuration.h`,
+   `msg_hash.h`, `intl/msg_hash_us.h`, `runloop.c`, `command.c`, `command.h`.
+9. **The overlay page survives a reload** (2026-12-30). An overlay reloaded by a video reinit
+   (DeSmuME asks for one when a layout changes its geometry) opens on the page that was shown, by
+   name, instead of its first one, so the in-game bar keeps its state. Ported from OpenEmux's
+   Android build of RetroArch. File: `input/input_driver.c`.
 
 ## Building
 
