@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (fullscreen toggle without
+ *  a video reinit); see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *  Copyright (C) 2016-2019 - Brad Parker
@@ -106,6 +108,10 @@ void win32_monitor_init(void);
 bool win32_set_video_mode(void *data,
       unsigned width, unsigned height,
       bool fullscreen);
+
+/* OpenEmux: see win32_common.c. */
+bool win32_set_fullscreen_in_place(bool fullscreen,
+      unsigned width, unsigned height);
 
 bool win32_window_create(void *data, unsigned style,
       RECT *mon_rect, unsigned width,

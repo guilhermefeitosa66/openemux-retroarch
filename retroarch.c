@@ -1,6 +1,7 @@
 /*  RetroArch - A frontend for libretro.
- *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
- *  see CHANGES-openemux.md for what changed.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
+ *  and 2026-12-30 (fullscreen toggle without a video reinit); see
+ *  CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2021 - Daniel De Matteis
  *  Copyright (C) 2012-2015 - Michael Lelli
@@ -5071,8 +5072,12 @@ bool command_event(enum event_command cmd, void *data)
                video_st->flags &= ~VIDEO_FLAG_FORCE_FULLSCREEN;
 
             /* If we go fullscreen we drop all drivers and
-             * reinitialize to be safe. */
-            command_event(CMD_EVENT_REINIT, NULL);
+             * reinitialize to be safe.
+             * OpenEmux: unless the window can simply be resized into or
+             * out of windowed fullscreen, which keeps the graphics
+             * context and the core's state with it. */
+            if (!video_driver_set_fullscreen_in_place(video_fullscreen))
+               command_event(CMD_EVENT_REINIT, NULL);
             if (video_fullscreen)
             {
                if (     video_st->poke

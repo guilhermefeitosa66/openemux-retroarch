@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (fullscreen toggle without
+ *  a video reinit); see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *
@@ -55,6 +57,7 @@
 #include "../../configuration.h"
 #include "../../verbosity.h"
 
+#define _NET_WM_STATE_REMOVE                 0
 #define _NET_WM_STATE_ADD                    1
 #define MOVERESIZE_GRAVITY_CENTER            5
 #define MOVERESIZE_X_SHIFT                   8
@@ -139,6 +142,69 @@ void x11_set_net_wm_fullscreen(Display *dpy, Window win)
    XSendEvent(dpy, DefaultRootWindow(dpy), False,
          SubstructureRedirectMask | SubstructureNotifyMask,
          &xev);
+}
+
+/* Added by the OpenEmux project: the counterpart of
+ * x11_set_net_wm_fullscreen. */
+static void x11_unset_net_wm_fullscreen(Display *dpy, Window win)
+{
+   XEvent xev                 = {0};
+
+   XA_NET_WM_STATE            = XInternAtom(dpy, "_NET_WM_STATE", False);
+   XA_NET_WM_STATE_FULLSCREEN = XInternAtom(dpy, "_NET_WM_STATE_FULLSCREEN", False);
+
+   xev.xclient.type           = ClientMessage;
+   xev.xclient.send_event     = True;
+   xev.xclient.message_type   = XA_NET_WM_STATE;
+   xev.xclient.window         = win;
+   xev.xclient.format         = 32;
+   xev.xclient.data.l[0]      = _NET_WM_STATE_REMOVE;
+   xev.xclient.data.l[1]      = XA_NET_WM_STATE_FULLSCREEN;
+
+   XSendEvent(dpy, DefaultRootWindow(dpy), False,
+         SubstructureRedirectMask | SubstructureNotifyMask,
+         &xev);
+}
+
+/* Added by the OpenEmux project: switch the existing window between windowed
+ * and (windowed) fullscreen, without tearing the video driver down. The new
+ * size reaches the video driver as an ordinary resize (ConfigureNotify), so
+ * the graphics context -- and with it a hardware-rendered core's own state --
+ * is kept. With a window manager that handles _NET_WM_STATE_FULLSCREEN, the
+ * window manager places it; without one, the window is resized by hand.
+ * Leaving fullscreen restores @width x @height. */
+bool x11_set_fullscreen_in_place(bool fullscreen,
+      unsigned width, unsigned height)
+{
+   bool wm_fullscreen;
+
+   if (!g_x11_dpy || g_x11_win == None)
+      return false;
+
+   wm_fullscreen = x11_has_net_wm_fullscreen(g_x11_dpy);
+
+   if (fullscreen)
+   {
+      if (wm_fullscreen)
+         x11_set_net_wm_fullscreen(g_x11_dpy, g_x11_win);
+      else
+      {
+         int screen = DefaultScreen(g_x11_dpy);
+         XMoveResizeWindow(g_x11_dpy, g_x11_win, 0, 0,
+               DisplayWidth(g_x11_dpy, screen),
+               DisplayHeight(g_x11_dpy, screen));
+      }
+   }
+   else
+   {
+      if (wm_fullscreen)
+         x11_unset_net_wm_fullscreen(g_x11_dpy, g_x11_win);
+      if (width && height)
+         XResizeWindow(g_x11_dpy, g_x11_win, width, height);
+   }
+
+   XFlush(g_x11_dpy);
+   return true;
 }
 
 /* Try to be nice to tiling WMs if possible. */
