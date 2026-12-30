@@ -1,5 +1,6 @@
 /*  RetroArch - A frontend for libretro.
- *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
+ *  and 2026-12-30 (the next screen layout);
  *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2016 - Daniel De Matteis
@@ -514,6 +515,10 @@ typedef struct settings
       char microphone_resampler[32];
 #endif
       char input_keyboard_layout[64];
+      /* OpenEmux: the screen layouts RARCH_SCREEN_LAYOUT_NEXT steps
+       * through, "key=value;key=value|key=value..." (read with
+       * PATH_MAX_LENGTH, as every array setting is) */
+      char openemux_screen_layouts[PATH_MAX_LENGTH];
       char cheevos_custom_host[64];
 
 #ifdef HAVE_LAKKA

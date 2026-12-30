@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (the next screen layout);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2016 - Daniel De Matteis
  *  Copyright (C) 2016-2019 - Brad Parker
@@ -682,6 +684,13 @@ static const struct retro_keybind retro_keybinds_1[] = {
       RARCH_OSK, NO_BTN, NO_BTN, 0,
       true
    },
+   {
+      NULL, NULL,
+      AXIS_NONE, AXIS_NONE,
+      MENU_ENUM_LABEL_VALUE_INPUT_META_SCREEN_LAYOUT_NEXT, RETROK_UNKNOWN,
+      RARCH_SCREEN_LAYOUT_NEXT, NO_BTN, NO_BTN, 0,
+      true
+   },
 #elif defined(DINGUX)
    { 
       NULL, NULL,
@@ -1340,6 +1349,13 @@ static const struct retro_keybind retro_keybinds_1[] = {
       AXIS_NONE, AXIS_NONE,
       MENU_ENUM_LABEL_VALUE_INPUT_META_OSK, RETROK_UNKNOWN,
       RARCH_OSK, NO_BTN, NO_BTN, 0,
+      true
+   },
+   {
+      NULL, NULL,
+      AXIS_NONE, AXIS_NONE,
+      MENU_ENUM_LABEL_VALUE_INPUT_META_SCREEN_LAYOUT_NEXT, RETROK_UNKNOWN,
+      RARCH_SCREEN_LAYOUT_NEXT, NO_BTN, NO_BTN, 0,
       true
    },
 #else
@@ -2012,6 +2028,13 @@ static const struct retro_keybind retro_keybinds_1[] = {
       RARCH_OSK, NO_BTN, NO_BTN, 0,
       true
    },
+   {
+      NULL, NULL,
+      AXIS_NONE, AXIS_NONE,
+      MENU_ENUM_LABEL_VALUE_INPUT_META_SCREEN_LAYOUT_NEXT, RETROK_UNKNOWN,
+      RARCH_SCREEN_LAYOUT_NEXT, NO_BTN, NO_BTN, 0,
+      true
+   },
 #endif
 };
 
@@ -2663,6 +2686,13 @@ static const struct retro_keybind retro_keybinds_rest[] = {
       AXIS_NONE, AXIS_NONE,
       MENU_ENUM_LABEL_VALUE_INPUT_META_OSK, RETROK_UNKNOWN,
       RARCH_OSK, NO_BTN, NO_BTN, 0,
+      true
+   },
+   {
+      NULL, NULL,
+      AXIS_NONE, AXIS_NONE,
+      MENU_ENUM_LABEL_VALUE_INPUT_META_SCREEN_LAYOUT_NEXT, RETROK_UNKNOWN,
+      RARCH_SCREEN_LAYOUT_NEXT, NO_BTN, NO_BTN, 0,
       true
    },
 };

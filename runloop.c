@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (the next screen layout);
+ *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2021 - Daniel De Matteis
  *  Copyright (C) 2012-2015 - Michael Lelli
@@ -5772,6 +5774,15 @@ static enum runloop_state_enum runloop_check_state(
       HOTKEY_CHECK(RARCH_OSK, CMD_EVENT_OSK_TOGGLE, true, NULL);
    }
 #endif
+
+   /* OpenEmux: the next screen layout */
+   {
+      static bool old_pressed = false;
+      bool pressed            = BIT256_GET(current_bits, RARCH_SCREEN_LAYOUT_NEXT);
+      if (pressed && !old_pressed)
+         command_screen_layout_next(settings->arrays.openemux_screen_layouts);
+      old_pressed             = pressed;
+   }
 
    /*
    * If the Aspect Ratio is FULL then update the aspect ratio to the
