@@ -21,15 +21,25 @@ if ! diff -u /tmp/upstream.archs /tmp/ours.archs; then
 fi
 
 libs() { otool -arch "$1" -L "$2" | tail -n +2 | sed 's/^[[:space:]]*//; s/ (compatibility.*//' | sort -u; }
+# The Swift runtime's own libraries in /usr/lib/swift follow the Xcode the
+# binary was built with, not the code; they are part of macOS (the dyld shared
+# cache) and are listed apart, for the record.
+nonswift() { grep -v '^/usr/lib/swift/' "$1" || true; }
 
 for arch in $(cat /tmp/upstream.archs); do
   echo "== linked libraries, $arch (upstream vs ours)"
   libs "$arch" "$UPSTREAM" > "/tmp/upstream.$arch.libs"
   libs "$arch" "$OURS" > "/tmp/ours.$arch.libs"
-  if ! diff -u "/tmp/upstream.$arch.libs" "/tmp/ours.$arch.libs"; then
+  nonswift "/tmp/upstream.$arch.libs" > "/tmp/upstream.$arch.own"
+  nonswift "/tmp/ours.$arch.libs" > "/tmp/ours.$arch.own"
+  if ! diff -u "/tmp/upstream.$arch.own" "/tmp/ours.$arch.own"; then
     echo "!! our $arch slice links a different set of libraries than upstream's"
     fail=1
+  else
+    echo "ok: $(wc -l < "/tmp/ours.$arch.own" | tr -d ' ') libraries and frameworks"
   fi
+  echo "-- Swift runtime libraries (upstream vs ours), for the record"
+  diff -u "/tmp/upstream.$arch.libs" "/tmp/ours.$arch.libs" | grep '^[-+]/usr/lib/swift/' || echo "same"
   echo "== minimum macOS, $arch (upstream / ours)"
   for f in "$UPSTREAM" "$OURS"; do
     otool -arch "$arch" -l "$f" | awk '/LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX/{p=1} p&&/minos|version/{print; p=0}'

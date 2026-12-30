@@ -11,8 +11,16 @@
 #
 #   sh pkg/openemux/build-macos.sh
 #
+# Needs libretro's prebuilt Apple dependencies (github.com/libretro/retroarch-apple-deps,
+# at the commit the workflow pins) in /usr/local/share/retroarch-apple-deps,
+# where pkg/apple/BaseConfig.xcconfig includes them from, as on libretro's
+# buildbot: without them the build quietly drops FFmpeg, SDL2 and the rest.
+#
 # Writes build/openemux/RetroArch (the universal Mach-O executable).
 set -eu
+
+DEPS=/usr/local/share/retroarch-apple-deps
+test -f "$DEPS/deps.xcconfig" || { echo "!! no $DEPS/deps.xcconfig: install libretro's Apple dependencies first" >&2; exit 1; }
 
 xcodebuild -version
 xcodebuild \

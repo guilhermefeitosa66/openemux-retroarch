@@ -24,6 +24,14 @@ env:
   UPSTREAM_URL: https://buildbot.libretro.com/stable/1.22.2/apple/osx/universal/RetroArch_Metal.dmg
   UPSTREAM_SHA256: 81b79121ba26d539064ae13b4d0419a120c3d165afbe656cf5f5412b15fdb434
   ASSET: RetroArch-macOS-openemux.dmg
+  # libretro's prebuilt optional dependencies for Apple platforms (FFmpeg,
+  # SDL2, mbedTLS, MoltenVK, KSCrash), which pkg/apple/BaseConfig.xcconfig
+  # includes from /usr/local/share/retroarch-apple-deps when present, as on
+  # libretro's buildbot. Pinned to the last commit before v1.22.2 was built
+  # (2025-11-20); its submodules are those libraries' sources and each
+  # directory's build.sh how they were built.
+  APPLE_DEPS_REPO: https://github.com/libretro/retroarch-apple-deps.git
+  APPLE_DEPS_COMMIT: ed3cd541f006be74171f9e7989275d8f82d18096
 
 jobs:
   build:
@@ -54,6 +62,16 @@ jobs:
           path: recipe
           sparse-checkout: pkg/openemux
 
+      - name: Install libretro's Apple dependencies
+        run: |
+          DEPS=/usr/local/share/retroarch-apple-deps
+          sudo mkdir -p "$DEPS" && sudo chown "$(id -u):$(id -g)" "$DEPS"
+          git -C "$DEPS" init -q
+          git -C "$DEPS" fetch -q --depth 1 "$APPLE_DEPS_REPO" "$APPLE_DEPS_COMMIT"
+          git -C "$DEPS" checkout -q FETCH_HEAD
+          git -C "$DEPS" log -1 --format='%H %cI %s'
+          ls "$DEPS"
+
       - name: Build with upstream's Xcode recipe
         run: |
           cp recipe/pkg/openemux/build-macos.sh "$RUNNER_TEMP/build-macos.sh"
@@ -77,16 +95,16 @@ jobs:
       - name: Package
         run: |
           APP="$RUNNER_TEMP/upstream/RetroArch.app"
-          # Upstream's entitlements, kept for our binary (ad hoc, so without
-          # the hardened runtime: no library validation for the cores).
-          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/entitlements.plist" 2>/dev/null || true
           cp src/build/openemux/RetroArch "$APP/Contents/MacOS/RetroArch"
-          if [ -s "$RUNNER_TEMP/entitlements.plist" ]; then
-            codesign --force --deep -s - --entitlements "$RUNNER_TEMP/entitlements.plist" "$APP"
-          else
-            codesign --force --deep -s - "$APP"
-          fi
+          # Re-signed ad hoc, without libretro's entitlements: theirs claim
+          # iCloud and push for libretro's team, which only their provisioning
+          # profile allows, and macOS refuses to start an app that claims them
+          # without it. That profile is libretro's, so it goes too. No
+          # hardened runtime, so nothing stops the cores from loading.
+          rm -f "$APP/Contents/embedded.provisionprofile"
+          codesign --force --deep -s - "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv --entitlements - "$APP" 2>&1
           mkdir -p "$RUNNER_TEMP/stage" out
           ditto "$APP" "$RUNNER_TEMP/stage/RetroArch.app"
           hdiutil create -volname RetroArch -srcfolder "$RUNNER_TEMP/stage" -format UDZO -ov "out/$ASSET"

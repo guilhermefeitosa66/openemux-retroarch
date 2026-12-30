@@ -40,7 +40,9 @@ else
 fi
 
 echo "== the same files as upstream's app (signatures aside)"
-(cd "$UPSTREAM" && find . \( -type f -o -type l \) | grep -v '/_CodeSignature/' | sort) > /tmp/upstream.files
+# libretro's provisioning profile is the one file left out on purpose (the
+# workflow's Package step says why).
+(cd "$UPSTREAM" && find . \( -type f -o -type l \) | grep -v '/_CodeSignature/' | grep -v '^./Contents/embedded.provisionprofile$' | sort) > /tmp/upstream.files
 (cd "$OURS" && find . \( -type f -o -type l \) | grep -v '/_CodeSignature/' | sort) > /tmp/ours.files
 if ! diff -u /tmp/upstream.files /tmp/ours.files; then
   echo "!! our app's files differ from upstream's"
