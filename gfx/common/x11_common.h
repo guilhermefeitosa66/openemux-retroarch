@@ -1,5 +1,6 @@
 /*  RetroArch - A frontend for libretro.
- *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
+ *  Modified by the OpenEmux project on 2026-12-30 (fullscreen toggle without
+ *  a video reinit); see CHANGES-openemux.md for what changed. *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *
  *  RetroArch is free software: you can redistribute it and/or modify it under the terms
@@ -30,6 +31,10 @@ extern unsigned g_x11_screen;
 
 void x11_show_mouse(void *data, bool state);
 void x11_set_net_wm_fullscreen(Display *dpy, Window win);
+
+/* OpenEmux: see x11_common.c. */
+bool x11_set_fullscreen_in_place(bool fullscreen,
+      unsigned width, unsigned height);
 bool x11_suspend_screensaver(void *data, bool enable);
 
 void x11_move_window(Display *dpy, Window win,

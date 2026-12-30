@@ -1,6 +1,6 @@
 /*  RetroArch - A frontend for libretro.
- *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
- *  see CHANGES-openemux.md for what changed.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
+ *  and 2026-12-30 (SAVE_STATE_SLOT); see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *  Copyright (C) 2021      - David G.F.
@@ -766,6 +766,36 @@ bool command_load_state_slot(command_t *cmd, const char *arg)
    else
       ret = false;
 
+   cmd->replier(cmd, reply, _len);
+   return ret;
+}
+
+/* Added by the OpenEmux project on 2026-12-30: the save half of
+ * LOAD_STATE_SLOT, as upstream added it after 1.22.2. It writes the state
+ * the way the save hotkey does (content_save_state, to disk) and replies
+ * "SAVE_STATE_SLOT <n>" when the save was started, "-1" when the core
+ * cannot save a state right now. The write itself runs as a task: a client
+ * that needs the file waits for it to appear. */
+bool command_save_state_slot(command_t *cmd, const char *arg)
+{
+   char state_path[PATH_MAX_LENGTH] = "";
+   size_t _len                  = 0;
+   char reply[128]              = "";
+   unsigned int slot            = (unsigned int)strtoul(arg, NULL, 10);
+   bool savestates_enabled      = core_info_current_supports_savestate();
+   bool ret                     = false;
+   if (savestates_enabled)
+   {
+      runloop_get_savestate_path(state_path, sizeof(state_path), slot);
+      savestates_enabled = (core_serialize_size() > 0);
+   }
+   if (savestates_enabled)
+      ret = content_save_state(state_path, true);
+   _len  = strlcpy(reply, "SAVE_STATE_SLOT ", sizeof(reply));
+   if (ret)
+      _len += snprintf(reply + _len, sizeof(reply) - _len, "%u", slot);
+   else
+      _len += strlcpy(reply + _len, "-1", sizeof(reply) - _len);
    cmd->replier(cmd, reply, _len);
    return ret;
 }

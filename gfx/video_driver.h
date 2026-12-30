@@ -1,6 +1,7 @@
 /*  RetroArch - A frontend for libretro.
- *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
- *  see CHANGES-openemux.md for what changed.
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
+ *  and 2026-12-30 (fullscreen toggle without a video reinit); see
+ *  CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2021 - Daniel De Matteis
  *
@@ -1318,6 +1319,9 @@ void video_driver_set_viewport_config(
       bool video_aspect_ratio_auto);
 
 void video_driver_set_viewport_square_pixel(struct retro_game_geometry *geom);
+
+/* OpenEmux: see video_driver.c. */
+bool video_driver_set_fullscreen_in_place(bool fullscreen);
 
 bool video_driver_init_internal(bool *video_is_threaded, bool verbosity_enabled);
 
