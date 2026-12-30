@@ -135,6 +135,24 @@ jobs:
       - name: Check features, version and signature against upstream
         run: sh recipe/pkg/openemux/check-macos.sh upstream/RetroArch.app ours/RetroArch.app
 
+      - name: Tree digest
+        # What OpenEmux's vendor script pins as tree_sha256 for an app-in-dmg
+        # asset: every regular file and file symlink under the unpacked app,
+        # by relative POSIX path, in path order, each path then its content.
+        if: matrix.runner == 'macos-15'
+        run: |
+          python3 - ours <<'PY'
+          import hashlib, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          digest = hashlib.sha256()
+          for path in sorted(root.rglob("*"), key=lambda p: p.relative_to(root).as_posix()):
+              if path.is_file():
+                  digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+                  digest.update(path.read_bytes())
+          print("tree_sha256", digest.hexdigest())
+          PY
+
   attach:
     needs: [build, check]
     if: needs.build.outputs.tag != ''
