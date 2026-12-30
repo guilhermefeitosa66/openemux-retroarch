@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (a fullscreen toggle keeps
+ *  the hardware core's context); see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2013-2014 - Jason Fetters
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *
@@ -44,6 +46,7 @@
 #include "../../verbosity.h"
 #ifdef HAVE_METAL
 #include "../common/metal_common.h"
+#include "../video_driver.h"
 #endif
 
 #if defined(HAVE_COCOATOUCH)
@@ -164,6 +167,17 @@ static void cocoa_gl_gfx_ctx_destroy(void *data)
    if (!cocoa_ctx)
       return;
 #ifdef OSX
+   /* OpenEmux: a reinit that keeps the hardware core's context (see
+    * video_driver_reinit) keeps both contexts; set_video_mode reuses them. */
+   if (video_state_get_ptr()->flags & VIDEO_FLAG_CACHE_CONTEXT)
+   {
+      [GLContextClass clearCurrentContext];
+      [g_ctx clearDrawable];
+      if (g_hw_ctx)
+         [g_hw_ctx clearDrawable];
+      free(cocoa_ctx);
+      return;
+   }
    [GLContextClass clearCurrentContext];
    [g_ctx clearDrawable];
    RELEASE(g_ctx);
@@ -365,6 +379,14 @@ static bool cocoa_gl_gfx_ctx_set_video_mode(void *data,
    [g_view setWantsBestResolutionOpenGLSurface:YES];
 #endif
 
+   if (     g_ctx
+         && (video_state_get_ptr()->flags & VIDEO_FLAG_CACHE_CONTEXT))
+   {
+      /* OpenEmux: the contexts the reinit kept (see the destroy above). */
+      video_state_get_ptr()->flags |= VIDEO_FLAG_CACHE_CONTEXT_ACK;
+      RARCH_LOG("[CGL] Using cached GL context.\n");
+   }
+   else
    {
       NSOpenGLPixelFormat *fmt;
       NSOpenGLPixelFormatAttribute attributes [] = {

@@ -19,6 +19,6 @@
 /* Appended to PACKAGE_VERSION wherever RetroArch prints its version, so a
  * build with the OpenEmux patches is never mistaken for a stock one (in a
  * bug report to libretro, in a log) and OpenEmux can tell which it runs. */
-#define OPENEMUX_VERSION_SUFFIX "-openemux.1"
+#define OPENEMUX_VERSION_SUFFIX "-openemux.2"
 
 #endif

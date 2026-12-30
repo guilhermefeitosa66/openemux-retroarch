@@ -1,5 +1,6 @@
 /*  RetroArch - A frontend for libretro.
- *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve);
+ *  Modified by the OpenEmux project on 2026-12-29 (viewport bottom reserve)
+ *  and 2026-12-30 (a fullscreen toggle keeps the hardware core's context);
  *  see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2021 - Daniel De Matteis
@@ -4520,6 +4521,29 @@ static void video_driver_reinit_context(settings_t *settings, int flags)
    drivers_init(settings, flags, DRIVER_LIFETIME_RESET, verbosity_is_enabled());
 }
 
+/* OpenEmux: whether the running context driver keeps a hardware core's
+ * context across a reinit when VIDEO_FLAG_CACHE_CONTEXT asks it to, and
+ * acknowledges that (VIDEO_FLAG_CACHE_CONTEXT_ACK) so the core is not told
+ * its context was reset. GLX, WGL, SDL GL and the macOS GL context do;
+ * Vulkan keeps its device in vulkan_common.c whatever the context driver.
+ * Any other (EGL, Wayland GL, D3D) is left as upstream has it. */
+static bool video_driver_context_is_kept(const video_driver_state_t *video_st)
+{
+   static const char *const kept[] = {
+      "x", "wgl", "gl_sdl", "cocoagl",
+      "vk_x", "vk_w", "vk_wayland", "cocoavk",
+   };
+   const char *ident = video_st->current_video_context.ident;
+   size_t i;
+
+   if (string_is_empty(ident))
+      return false;
+   for (i = 0; i < sizeof(kept) / sizeof(kept[0]); i++)
+      if (string_is_equal(ident, kept[i]))
+         return true;
+   return false;
+}
+
 void video_driver_reinit(int flags)
 {
    settings_t *settings                    = config_get_ptr();
@@ -4527,7 +4551,17 @@ void video_driver_reinit(int flags)
    struct retro_hw_render_callback *hwr    =
          VIDEO_DRIVER_GET_HW_CONTEXT_INTERNAL(video_st);
 
-   if (hwr->cache_context != false)
+   /* OpenEmux: a fullscreen toggle rebuilds every driver, and a hardware
+    * core that did not ask for its context to be cached got it destroyed
+    * and created anew. Some cores come back from that context_reset on
+    * their defaults instead of the options they were started with: Dolphin
+    * drops from the chosen internal resolution to the console's own. The
+    * toggle is only a window change, so the context is kept for it, as for
+    * a core that asks (cache_context), wherever the context driver can. */
+   if (     hwr->cache_context != false
+         || (   (video_st->flags & VIDEO_FLAG_IS_SWITCHING_DISPLAY_MODE)
+             && hwr->context_type != RETRO_HW_CONTEXT_NONE
+             && video_driver_context_is_kept(video_st)))
       video_st->flags                     |=  VIDEO_FLAG_CACHE_CONTEXT;
    else
       video_st->flags                     &= ~VIDEO_FLAG_CACHE_CONTEXT;

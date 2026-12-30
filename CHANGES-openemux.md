@@ -33,8 +33,24 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
 2. **Overlay key buffer.** `task_overlay_deferred_load()` built the per-page keys in a 32-byte
    buffer, which silently truncated any key of 32 characters or more. It is 64 bytes now
    (`tasks/task_overlay.c`).
-3. **Version string.** `retroarch --version` and the log say `1.22.2-openemux.1`
+3. **Version string.** `retroarch --version` and the log say `1.22.2-openemux.<n>`, the
+   number of the release tag (`1.22.2-openemux.2` today)
    (`openemux_version.h`, `retroarch.c`), so these builds are never mistaken for stock ones.
+5. **The fullscreen toggle keeps a hardware core's context** (2026-12-30). Toggling fullscreen
+   rebuilds every driver, and a hardware-rendered core that does not ask for its context to be
+   cached (`cache_context`) had it destroyed and created again, with a `context_reset`. Some cores
+   come back from that on their defaults instead of their options: Dolphin drops from the chosen
+   internal resolution to the console's own. For the toggle, the context is now kept, exactly as
+   for a core that asks: `video_driver_reinit` sets `VIDEO_FLAG_CACHE_CONTEXT` while
+   `VIDEO_FLAG_IS_SWITCHING_DISPLAY_MODE` is set, for a hardware core, on a context driver that
+   keeps and acknowledges it (GLX `x`, `wgl`, `gl_sdl`, `cocoagl`, and the Vulkan ones). The core
+   then gets no `context_destroy`/`context_reset` and keeps running as it was. The macOS GL context
+   driver learnt to keep its contexts for that (it always released them). Any other context driver
+   behaves as upstream. Files: `gfx/video_driver.c`, `gfx/drivers_context/cocoa_gl_ctx.m`.
+6. **`SAVE_STATE_SLOT <n>`** (2026-12-30), the network command that saves a state into a named
+   slot, backported from upstream (libretro/RetroArch pull request 19025, commit `5ff3a197a5`,
+   which also lets `GET_CONFIG_PARAM` answer `menu_active` and `cheevos_enable`). 1.22.2 has only
+   `LOAD_STATE_SLOT`. Files: `command.c`, `command.h`.
 4. **CI.** Upstream's GitHub workflows are removed from this branch (they build every platform
    libretro supports); this repository's own build workflows replace them.
 
