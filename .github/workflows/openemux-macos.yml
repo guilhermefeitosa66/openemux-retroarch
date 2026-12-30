@@ -35,8 +35,12 @@ env:
 
 jobs:
   build:
-    # The image OpenEmux's own macOS workflow builds the Apple Silicon .dmg on.
-    runs-on: macos-15
+    # One of the two images OpenEmux's own macOS workflow builds on. Xcode
+    # builds the same universal binary on either; the Intel one, because
+    # GitHub's Apple Silicon runners are the scarce ones (jobs there went
+    # unacquired for hours on 2026-12-30). Each slice is run on its own
+    # architecture by the check job below.
+    runs-on: macos-15-intel
     timeout-minutes: 90
     outputs:
       tag: ${{ steps.ref.outputs.tag }}

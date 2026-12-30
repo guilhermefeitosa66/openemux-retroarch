@@ -61,7 +61,7 @@ platform, and are the corresponding source of each release asset together with t
   yourself:
   `docker run --rm --user root -v "$PWD:/src" -w /src reallibretroretroarch/libretro-build-mxe-win64-cross:gcc10 sh pkg/openemux/build-windows.sh`.
 - **macOS, universal** (`RetroArch-macOS-openemux.dmg`): `.github/workflows/openemux-macos.yml`
-  builds the tag on `macos-15` with `pkg/openemux/build-macos.sh`, upstream's own Xcode recipe
+  builds the tag on `macos-15-intel` with `pkg/openemux/build-macos.sh`, upstream's own Xcode recipe
   (`MacOS.yml` at `v1.22.2`: the `RetroArch` scheme of `pkg/apple/RetroArch.xcworkspace`,
   Release, `GitHubCI.xcconfig`) as one universal binary (`ARCHS="arm64 x86_64"`), with
   libretro's prebuilt Apple dependencies installed where `pkg/apple/BaseConfig.xcconfig` looks
