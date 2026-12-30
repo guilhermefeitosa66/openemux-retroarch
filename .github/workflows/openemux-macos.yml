@@ -83,7 +83,7 @@ jobs:
 
       - name: Fetch upstream's build
         run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/upstream.dmg" "$UPSTREAM_URL"
+          curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors -o "$RUNNER_TEMP/upstream.dmg" "$UPSTREAM_URL"
           echo "$UPSTREAM_SHA256  $RUNNER_TEMP/upstream.dmg" | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/upstream"
           hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/upstream.dmg"
@@ -144,7 +144,7 @@ jobs:
       - name: Unpack upstream's and ours
         run: |
           (cd out && shasum -a 256 -c "$ASSET.sha256")
-          curl -fsSL --retry 3 -o upstream.dmg "$UPSTREAM_URL"
+          curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors -o upstream.dmg "$UPSTREAM_URL"
           echo "$UPSTREAM_SHA256  upstream.dmg" | shasum -a 256 -c -
           for name in upstream ours; do
             dmg=upstream.dmg; [ "$name" = ours ] && dmg="out/$ASSET"
