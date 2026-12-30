@@ -36,6 +36,8 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
 3. **Version string.** `retroarch --version` and the log say `1.22.2-openemux.<n>`, the
    number of the release tag (`1.22.2-openemux.2` today)
    (`openemux_version.h`, `retroarch.c`), so these builds are never mistaken for stock ones.
+4. **CI.** Upstream's GitHub workflows are removed from this branch (they build every platform
+   libretro supports); this repository's own build workflows replace them.
 5. **The fullscreen toggle keeps a hardware core's context** (2026-12-30). Toggling fullscreen
    rebuilds every driver, and a hardware-rendered core that does not ask for its context to be
    cached (`cache_context`) had it destroyed and created again, with a `context_reset`. Some cores
@@ -51,8 +53,6 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
    slot, backported from upstream (libretro/RetroArch pull request 19025, commit `5ff3a197a5`,
    which also lets `GET_CONFIG_PARAM` answer `menu_active` and `cheevos_enable`). 1.22.2 has only
    `LOAD_STATE_SLOT`. Files: `command.c`, `command.h`.
-4. **CI.** Upstream's GitHub workflows are removed from this branch (they build every platform
-   libretro supports); this repository's own build workflows replace them.
 
 ## Building
 
