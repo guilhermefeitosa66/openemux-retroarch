@@ -60,3 +60,23 @@ platform, and are the corresponding source of each release asset together with t
   of `retroarch.exe`. Every other file of the archive is libretro's, unchanged. To build it
   yourself:
   `docker run --rm --user root -v "$PWD:/src" -w /src reallibretroretroarch/libretro-build-mxe-win64-cross:gcc10 sh pkg/openemux/build-windows.sh`.
+- **macOS, universal** (`RetroArch-macOS-openemux.dmg`): `.github/workflows/openemux-macos.yml`
+  builds the tag on `macos-15` with `pkg/openemux/build-macos.sh`, upstream's own Xcode recipe
+  (`MacOS.yml` at `v1.22.2`: the `RetroArch` scheme of `pkg/apple/RetroArch.xcworkspace`,
+  Release, `GitHubCI.xcconfig`) as one universal binary (`ARCHS="arm64 x86_64"`), with
+  libretro's prebuilt Apple dependencies installed where `pkg/apple/BaseConfig.xcconfig` looks
+  for them, as on libretro's buildbot: [`libretro/retroarch-apple-deps`](https://github.com/libretro/retroarch-apple-deps)
+  at `ed3cd541f006be74171f9e7989275d8f82d18096`, the last commit before 1.22.2 was built (FFmpeg
+  with x264, libvpx and Opus; SDL2; mbedTLS; MoltenVK; KSCrash, linked statically; their sources
+  are that repository's submodules and their recipes its `build.sh` files). It checks the binary
+  against libretro's own 1.22.2 `RetroArch_Metal.app` (`pkg/openemux/check-macos-binary.sh`: the
+  same architectures and, per architecture, the same linked libraries and frameworks, all in the
+  app), drops it into that app in place of `Contents/MacOS/RetroArch`, and re-signs the app ad
+  hoc (`codesign --force --deep -s -`). libretro's entitlements and provisioning profile are left
+  out: they claim iCloud for libretro's Apple team, which an ad-hoc signature cannot, and macOS
+  would refuse to start the app. Then, on an Apple Silicon and an Intel runner,
+  `pkg/openemux/check-macos.sh` runs both apps: the same `--features`, the OpenEmux version
+  marker, the same files and a valid signature. Every other file of the app is libretro's,
+  unchanged. To build it yourself on a Mac with Xcode: install the dependencies
+  (`git clone https://github.com/libretro/retroarch-apple-deps /usr/local/share/retroarch-apple-deps`,
+  then check out the commit above there) and run `sh pkg/openemux/build-macos.sh`.
