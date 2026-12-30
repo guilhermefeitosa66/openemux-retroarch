@@ -1,4 +1,6 @@
 /*  RetroArch - A frontend for libretro.
+ *  Modified by the OpenEmux project on 2026-12-30 (a cached GL context
+ *  survives the reinit); see CHANGES-openemux.md for what changed.
  *  Copyright (C) 2010-2014 - Hans-Kristian Arntzen
  *  Copyright (C) 2011-2017 - Daniel De Matteis
  *  Copyright (C) 2016-2019 - Brad Parker
@@ -56,6 +58,15 @@
 static int      (*g_pglSwapInterval)(int);
 static int      (*g_pglSwapIntervalSGI)(int);
 static void     (*g_pglSwapIntervalEXT)(Display*, GLXDrawable, int);
+#endif
+
+#if defined(HAVE_OPENGL) || defined(HAVE_OPENGL1) || defined(HAVE_OPENGL_CORE)
+/* OpenEmux: the contexts a reinit keeps (VIDEO_FLAG_CACHE_CONTEXT). The
+ * context data that held them is freed with the old driver and the new one
+ * is allocated empty, so without these the "cached" contexts were never
+ * found again: every reinit created new ones and reset the core. */
+static GLXContext g_cached_ctx;
+static GLXContext g_cached_hw_ctx;
 #endif
 
 typedef struct gfx_ctx_x_data
@@ -182,7 +193,13 @@ static void gfx_ctx_x_destroy_resources(gfx_ctx_x_data_t *x)
                glXMakeContextCurrent(g_x11_dpy, None, None, NULL);
 
                video_st_flags = video_st->flags;
-               if (!(video_st_flags & VIDEO_FLAG_CACHE_CONTEXT))
+               if (video_st_flags & VIDEO_FLAG_CACHE_CONTEXT)
+               {
+                  /* OpenEmux: handed to the next init (see g_cached_ctx). */
+                  g_cached_ctx    = x->ctx;
+                  g_cached_hw_ctx = x->hw_ctx;
+               }
+               else
                {
                   if (x->hw_ctx)
                      glXDestroyContext(g_x11_dpy, x->hw_ctx);
@@ -353,6 +370,18 @@ static void *gfx_ctx_x_init(void *data)
 
    if (!x)
       return NULL;
+
+#if defined(HAVE_OPENGL) || defined(HAVE_OPENGL1) || defined(HAVE_OPENGL_CORE)
+   /* OpenEmux: the contexts the reinit kept, found again; set_video_mode
+    * then reuses them and acknowledges it. */
+   if (g_cached_ctx && (video_state_get_ptr()->flags & VIDEO_FLAG_CACHE_CONTEXT))
+   {
+      x->ctx    = g_cached_ctx;
+      x->hw_ctx = g_cached_hw_ctx;
+   }
+   g_cached_ctx    = NULL;
+   g_cached_hw_ctx = NULL;
+#endif
 
    current_context_data = x;
 

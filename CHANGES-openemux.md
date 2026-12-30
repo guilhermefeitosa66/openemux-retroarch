@@ -46,9 +46,11 @@ All by the OpenEmux project, 2026-12-29. Every modified file says so in its head
    for a core that asks: `video_driver_reinit` sets `VIDEO_FLAG_CACHE_CONTEXT` while
    `VIDEO_FLAG_IS_SWITCHING_DISPLAY_MODE` is set, for a hardware core, on a context driver that
    keeps and acknowledges it (GLX `x`, `wgl`, `gl_sdl`, `cocoagl`, and the Vulkan ones). The core
-   then gets no `context_destroy`/`context_reset` and keeps running as it was. The macOS GL context
-   driver learnt to keep its contexts for that (it always released them). Any other context driver
-   behaves as upstream. Files: `gfx/video_driver.c`, `gfx/drivers_context/cocoa_gl_ctx.m`.
+   then gets no `context_destroy`/`context_reset` and keeps running as it was. The GLX driver kept its
+   contexts but lost them with the driver data the reinit frees, so it created new ones anyway: it
+   now hands them to the next init. The macOS GL context driver learnt to keep its contexts at all
+   (it always released them). Any other context driver behaves as upstream. Files:
+   `gfx/video_driver.c`, `gfx/drivers_context/x_ctx.c`, `gfx/drivers_context/cocoa_gl_ctx.m`.
 6. **`SAVE_STATE_SLOT <n>`** (2026-12-30), the network command that saves a state into a named
    slot, backported from upstream (libretro/RetroArch pull request 19025, commit `5ff3a197a5`,
    which also lets `GET_CONFIG_PARAM` answer `menu_active` and `cheevos_enable`). 1.22.2 has only
